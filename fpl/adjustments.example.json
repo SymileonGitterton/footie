@@ -1,5 +1,15 @@
+# footie points deductions. Lines starting with # are ignored.
+#
+# Put one entry per deduction inside the [ ], for example:
+#   {"team": "Man City", "points": 10, "note": "Premier League ruling, 3 Mar 2027"},
+#   {"team": "EVE", "points": 2}
+#
+#   team    club name as the page shows it, or its 3-letter code (MCI); case doesn't matter
+#   points  the deduction as a positive number; several entries for one club add up
+#   note    optional; shown when you hover over the red marker on the page
+#
+# No deductions: leave the list empty, as below.
 {
   "deductions": [
-    {"team": "Man City", "points": 10, "note": "Example only: copy to adjustments.json and edit"}
   ]
 }

@@ -59,9 +59,9 @@ To add, change or remove a deduction, run:
 ```sh
 ~/footie/fpl/deduct.sh
 ```
-It opens the file in vi, starting from a template the first time. When you save and quit, it checks the file and lists the deductions. If something's wrong (unknown club, missing comma), it says what and offers to reopen vi. When the file is valid, it rebuilds and publishes the table.
+It opens a copy of the file in vi, with instructions and an example at the top as `#` comment lines (they're ignored). When you save and quit, it checks the copy and lists the deductions. If something's wrong (unknown club, missing quote), it says what and offers to reopen vi; give up and the live file is untouched. Only a valid copy replaces the live file, and then the table is rebuilt and published.
 
-Each deduction looks like this:
+Each deduction looks like this (a trailing comma is fine):
 ```json
 {"team": "Man City", "points": 10, "note": "Premier League ruling, 3 Mar 2027"}
 ```

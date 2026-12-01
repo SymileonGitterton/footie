@@ -72,12 +72,18 @@ def load_deductions(path, teams):
 
     Teams are matched by full name or short name, ignoring case. Several entries
     for the same club add up. An unknown club name stops the update, so a typo
-    can't silently do nothing."""
+    can't silently do nothing.
+
+    The file is JSON with two relaxations, since it's edited by hand: lines
+    starting with # are comments, and trailing commas are allowed."""
     import os
+    import re
     if not os.path.exists(path):
         return {}
     with open(path) as fh:
-        raw = json.load(fh)
+        text = "".join(line for line in fh if not line.lstrip().startswith("#"))
+    text = re.sub(r",(\s*[\]}])", r"\1", text)   # drop trailing commas
+    raw = json.loads(text) if text.strip() else {}
     lookup = {}
     for tm in teams:
         lookup[tm["name"].lower()] = tm["id"]

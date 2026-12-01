@@ -91,6 +91,12 @@ def test_load_deductions():
         except SystemExit as e:
             assert "Man Citty" in str(e)
         assert solve.load_deductions(os.path.join(d, "missing.json"), teams) == {}
+        # comments and trailing commas are allowed; the shipped template means "no deductions"
+        open(p, "w").write('# a comment\n{"deductions": [\n  # {"team": "Everton", "points": 1},\n'
+                           '  {"team": "EVE", "points": 4},\n]}\n')
+        assert solve.load_deductions(p, teams) == {2: {"points": 4, "note": ""}}
+        here = os.path.dirname(os.path.abspath(__file__))
+        assert solve.load_deductions(os.path.join(here, "adjustments.example.json"), teams) == {}
     data = make_league(4, 1.0, random.Random(2))
     data["deductions"] = {3: {"points": 6, "note": ""}}
     before = solve.table(dict(data, deductions={}))[3]["pts"]
