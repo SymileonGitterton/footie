@@ -20,13 +20,13 @@
           vertical-align: -1px; margin-right: .3em; }
   @keyframes s { to { transform: rotate(360deg); } }
   table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th, td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   th { font-weight: 600; color: var(--muted); font-size: .85em; }
   td.club, th.club { text-align: left; }
   td.range { width: 34%; padding-left: 14px; }
-  td.form { padding-left: 12px; text-align: left; }
-  .crest { display:inline-block; width:22px; height:22px; margin-right:10px; vertical-align:middle; }
-  .crest img { width:22px; height:22px; object-fit:contain; display:block; }
+  td.form { padding-left: 32px; text-align: left; }
+  .crest { display:inline-block; width:30px; height:30px; margin-right:12px; vertical-align:middle; }
+  .crest img { width:30px; height:30px; object-fit:contain; display:block; }
   .f { display:inline-block; width:18px; height:18px; border-radius:50%; margin:0 1.5px;
        vertical-align:middle; position:relative; box-sizing:border-box; }
   .f svg { position:absolute; inset:0; width:100%; height:100%; }
@@ -55,7 +55,7 @@
 </div>
 <table>
   <thead><tr>
-    <th>#</th><th class="club">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th class="club" style="padding-left:12px">Last 5</th>
+    <th>#</th><th class="club">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th class="club" style="padding-left:32px">Last 5</th>
     <th>Best</th><th>Worst</th><th class="club">Range (1 → 20)</th>
   </tr></thead>
   <tbody id="rows"></tbody>
@@ -91,7 +91,7 @@ function formHtml(form) {
 }
 // club crests come straight from the Premier League's own image server, keyed by FPL's team code
 const crest = code => code == null ? '<span class="crest"></span>' :
-  `<span class="crest"><img src="https://resources.premierleague.com/premierleague/badges/50/t${code}.png" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  `<span class="crest"><img src="https://resources.premierleague.com/premierleague/badges/70/t${code}.png" alt="" loading="lazy" onerror="this.remove()"></span>`;
 const clock = iso => new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
