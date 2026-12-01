@@ -1,6 +1,6 @@
 'use strict';
 
-const LEICESTER_TESTER = true;
+const LEICESTER_TESTER = false;
 const SINGLES_CLUB = false;
 const TABLE_DUMP = false;
 const TEST_LEEWAY = 4;
@@ -24,6 +24,8 @@ const POINTS_PER_DRAW = 1;
 const POINTS_PER_LOSS = 0;
 const MAX_POINTS_AVAILABLE = 2*(OPPONENTS_IN_LEAGUE)*POINTS_PER_WIN;
 const MIN_POINTS_AVAILABLE = 2*(OPPONENTS_IN_LEAGUE)*POINTS_PER_LOSS;
+
+const RELEGATION_SHADE = "#d6c4a9";
 
 const tableHeaderNames = [{"colname":" ",       "colvalue":"position"},
                           {"colname":" ",       "colvalue":"crest"},
@@ -96,7 +98,7 @@ let populateDots = function(n) {
 let createMinorDots = function() {
   for (let dot=0; dot<MINOR_DOT_COUNT; dot++) {
     let newDotNode = document.createElement("img");
-    newDotNode.src = "whihteDot.png";
+    newDotNode.src = "whiteDot.png";
     newDotNode.height = MINOR_DOT_HEIGHT;
     newDotNode.id = "minordot"+dot;
     document.getElementById("minordots").appendChild(newDotNode);
@@ -717,13 +719,11 @@ fetch('https://api.football-data.org/v2/competitions/PL/teams', {
           mungingStandings = calculateStandings(mungingGrid, false);
           let bestFinishDragDownIndex = highestOccurrence(mungingStandings, inYourDreams);  // hopefully this came out higher now
           let bestFinishDragDown = bestFinishDragDownIndex+1;
-          //let thisClubId = leagueClubIndex[clubUnderTest];
-          //let thisClubName = leagueClubs[thisClubId].name;
           console.log(bestFinishDragDown+"  ["+thisClubId+"] "+thisClubName+" (dragdown) with "+inYourDreams+" points");
           bestJeanist[clubUnderTest] = bestFinishDragDown;
  
 
-          if (TABLE_DUMP) {
+          if (TABLE_DUMP && (bestJeanist[clubUnderTest] > 1)) {
             console.log("\nleagueGrid");
             printGrid(leagueGrid);
             console.log("\nleagueStandings");
@@ -782,5 +782,11 @@ fetch('https://api.football-data.org/v2/competitions/PL/teams', {
     //console.log("\nleagueStandings\n",leagueStandings);
     //console.log("\nleagueClubIndex\n",leagueClubIndex);
     //console.log("\nleagueClubs\n",leagueClubs);
+
+    let myTable = document.getElementById("myFootieTableBody")
+    let tableRows = myTable.getElementsByTagName("tr")
+    for (let relRow = RELEGATION_THRESOLD-1; relRow<CLUBS_IN_LEAGUE; relRow++) {
+      tableRows[relRow].style.backgroundColor = RELEGATION_SHADE
+    }
   });
 });
