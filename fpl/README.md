@@ -1,27 +1,58 @@
 # footie v2: Premier League best/worst finish
 
-cron → `fetch.py` (FPL API → `fixtures.json`) → `solve.py` (OR-tools CP-SAT → `results.json`) → Apache serves `index.html` + `results.json`.
+FPL API → `fetch.py` → `fixtures.json` → `solve.py` (OR-tools CP-SAT) → `results.json` → Apache serves `index.html` + `results.json`.
+
+`update.sh` does one fetch, solve and publish. It runs in three ways:
+- **When someone opens the page**: the page asks the refresh service (`server.py`) for a check, and keeps asking every 30 s for 5 minutes. The service checks FPL at most once every 25 s however many people ask.
+- **Every 3 hours from cron**, as a backup.
+- **By hand**: `~/footie/fpl/update.sh /var/www/peterarnold.design/html/footie`
+
+Only one update runs at a time, whoever starts it.
 
 ## Files
-- `fetch.py`: pulls `bootstrap-static/` and `fixtures/` from fantasy.premierleague.com and writes a plain `fixtures.json` (teams, played results, remaining fixtures). It refuses to overwrite if the data doesn't look like a 20-club, 380-fixture season.
-- `solve.py`: for each club, CP-SAT chooses win/draw/loss in every remaining fixture to minimise or maximise the number of clubs that finish above it. Ranking is on points. GD then goals scored only break a points tie, and a tie involving a club with games left counts as winnable either way.
-- `index.html`: static page that reads `results.json`.
-- `update.sh`: the cron entry point.
-- `test_solve.py`: checks the solver against brute force on small leagues and times a full season.
+- `fetch.py`: FPL `bootstrap-static/` + `fixtures/` → `fixtures.json`. A match counts once FPL marks it provisionally finished (the final whistle). It records when each result first appeared, and won't overwrite the last good file if the data doesn't look like a 20-club season.
+- `solve.py`: for each club, CP-SAT picks win/draw/loss in every remaining fixture to minimise or maximise the number of clubs above it. Ranking is on points; GD then goals scored only break a points tie, and a tie involving a club with games left counts as winnable either way.
+- `server.py`: refresh service on 127.0.0.1:8765. `POST /refresh` starts an update; `GET /status` reports it.
+- `footie.service`: systemd unit that keeps `server.py` running as `peter`.
+- `index.html`: the page.
+- `test_solve.py`: checks the solver against brute force and times a full season.
 
-## VPS setup (once)
+## Setup on the droplet
+Already done: clone to `~/footie`, make the venv, install `ortools`, and create `/var/www/peterarnold.design/html/footie`.
+
+1. Publish the page and do an update by hand:
+   ```sh
+   cd ~/footie/fpl && chmod +x update.sh
+   cp index.html /var/www/peterarnold.design/html/footie/
+   ./update.sh /var/www/peterarnold.design/html/footie
+   ```
+2. Start the refresh service:
+   ```sh
+   sudo cp footie.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now footie
+   curl -s localhost:8765/status
+   ```
+3. Forward `/footie/api/` to it. Add these lines inside the `<VirtualHost *:443>` block of
+   `/etc/apache2/sites-available/peterarnold.design-le-ssl.conf`, above any other `ProxyPass` lines:
+   ```
+   ProxyPass        /footie/api/ http://127.0.0.1:8765/
+   ProxyPassReverse /footie/api/ http://127.0.0.1:8765/
+   ```
+   Then `sudo apache2ctl configtest && sudo systemctl reload apache2`.
+4. Backup cron job:
+   ```sh
+   (crontab -l 2>/dev/null; echo '17 */3 * * * $HOME/footie/fpl/update.sh /var/www/peterarnold.design/html/footie >> $HOME/footie/fpl/update.log 2>&1') | crontab -
+   ```
+
+## After changing the code
 ```sh
-git clone git@github.com:SymileonGitterton/footie.git ~/footie   # or copy the fpl/ folder up
-cd ~/footie/fpl
-python3 -m venv venv && ./venv/bin/pip install ortools
-./venv/bin/python test_solve.py                    # should report all checks passed
-sudo mkdir -p /var/www/html/footie && sudo chown $USER /var/www/html/footie
-cp index.html /var/www/html/footie/
-./update.sh /var/www/html/footie                   # first real fetch + solve
+cd ~/footie && git pull
+cp fpl/index.html /var/www/peterarnold.design/html/footie/
+sudo systemctl restart footie
 ```
 
-## Cron
-Results only change when matches finish, so a few runs a day is plenty:
-```
-17 */3 * * *  $HOME/footie/fpl/update.sh /var/www/html/footie >> $HOME/footie/fpl/update.log 2>&1
-```
+## Checking on it
+- `systemctl status footie`: is the refresh service running?
+- `curl -s localhost:8765/status`: when it last ran an update, and the last error if any.
+- `tail ~/footie/fpl/update.log`: cron runs.

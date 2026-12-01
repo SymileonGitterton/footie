@@ -6,11 +6,19 @@
 <title>footie – what's still possible</title>
 <style>
   :root { --ink:#1d1d2b; --muted:#6b6b80; --line:#e3e3ec; --range:#3d5afe; --cur:#1d1d2b;
-          --zone-top:#e8f5e9; --zone-rel:#fbe9e7; }
+          --zone-top:#e8f5e9; --zone-rel:#fbe9e7; --flash:#fff3b0; --warn:#b3261e; }
   body { font: 15px/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color:var(--ink);
          max-width: 980px; margin: 2em auto; padding: 0 1em; }
-  h1 { font-size: 1.4em; margin: 0 0 .2em; }
-  .meta { color: var(--muted); margin-bottom: 1.2em; }
+  h1 { font-size: 1.4em; margin: 0 0 .4em; }
+  .status { margin-bottom: 1.2em; color: var(--muted); }
+  .status div { margin: .15em 0; }
+  .status b { color: var(--ink); font-weight: 600; }
+  .status .warn { color: var(--warn); }
+  .status a { color: var(--range); cursor: pointer; text-decoration: underline; }
+  .spin { display:inline-block; width:.7em; height:.7em; border:2px solid var(--line);
+          border-top-color: var(--range); border-radius:50%; animation: s 1s linear infinite;
+          vertical-align: -1px; margin-right: .3em; }
+  @keyframes s { to { transform: rotate(360deg); } }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   th { font-weight: 600; color: var(--muted); font-size: .85em; }
@@ -18,6 +26,8 @@
   td.range { width: 45%; padding-left: 14px; }
   tr.top td { background: var(--zone-top); }
   tr.rel td { background: var(--zone-rel); }
+  tr.changed td { animation: flash 4s ease-out; }
+  @keyframes flash { from { background: var(--flash); } }
   .bar { position: relative; height: 14px; }
   .track { position: absolute; inset: 6px 0; background: var(--line); border-radius: 2px; }
   .span { position: absolute; top: 3px; height: 8px; background: var(--range); opacity: .35; border-radius: 4px; }
@@ -28,7 +38,11 @@
 </head>
 <body>
 <h1>Premier League – best and worst possible finish</h1>
-<div class="meta" id="meta">Loading…</div>
+<div class="status">
+  <div id="checked">Loading…</div>
+  <div id="latest"></div>
+  <div id="watch"></div>
+</div>
 <table>
   <thead><tr>
     <th>#</th><th class="club">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th>
@@ -38,33 +52,127 @@
 </table>
 <p class="note">Bar = every position the club can still mathematically reach; black mark = where it is now.
 Goal difference only decides a tie on points, and a tie involving a club with games left is assumed winnable
-either way, since future scorelines are unlimited.</p>
+either way, since future scorelines are unlimited. A result counts as soon as FPL records the final whistle.</p>
 <script>
-fetch("results.json", {cache: "no-store"})
-  .then(r => r.json())
-  .then(d => {
-    const n = d.table.length;
-    const when = d.fetched_at ? new Date(d.fetched_at).toLocaleString() : "unknown";
-    document.getElementById("meta").textContent =
-      `${d.played} matches played, ${d.remaining} to go · data fetched ${when}`;
-    const pct = p => ((p - 1) / (n - 1)) * 100;
-    const body = document.getElementById("rows");
-    for (const r of d.table) {
-      const tr = document.createElement("tr");
-      if (r.pos <= 4) tr.className = "top";
-      if (r.pos > n - 3) tr.className = "rel";
-      const gd = r.gd > 0 ? "+" + r.gd : r.gd;
-      tr.innerHTML =
-        `<td>${r.pos}</td><td class="club">${r.name}</td><td>${r.p}</td><td>${r.w}</td>` +
-        `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b></td>` +
-        `<td class="lbl">${r.best}</td><td class="lbl">${r.worst}</td>` +
-        `<td class="range"><div class="bar"><div class="track"></div>` +
-        `<div class="span" style="left:${pct(r.best)}%;width:calc(${pct(r.worst) - pct(r.best)}% + 8px);margin-left:-4px"></div>` +
-        `<div class="now" style="left:calc(${pct(r.pos)}% - 1px)"></div></div></td>`;
-      body.appendChild(tr);
+const WATCH_MS = 5 * 60 * 1000;   // keep asking FPL for this long after the page opens
+const ASK_EVERY_MS = 30 * 1000;   // the server won't check more often than this anyway
+const POLL_MS = 4000;             // how often to look for a new results.json
+
+let data = null, apiOk = null, apiState = {}, watchUntil = 0, askTimer = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clock = iso => new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+function ago(iso) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min ago`;
+  return new Date(iso).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+}
+
+function renderTable(prev) {
+  const n = data.table.length;
+  const pct = p => ((p - 1) / (n - 1)) * 100;
+  const before = {};
+  if (prev) for (const r of prev.table) before[r.id] = `${r.pts}/${r.pos}/${r.best}/${r.worst}`;
+  const body = $("rows");
+  body.innerHTML = "";
+  for (const r of data.table) {
+    const tr = document.createElement("tr");
+    const cls = [];
+    if (r.pos <= 4) cls.push("top");
+    if (r.pos > n - 3) cls.push("rel");
+    if (prev && before[r.id] !== `${r.pts}/${r.pos}/${r.best}/${r.worst}`) cls.push("changed");
+    tr.className = cls.join(" ");
+    const gd = r.gd > 0 ? "+" + r.gd : r.gd;
+    tr.innerHTML =
+      `<td>${r.pos}</td><td class="club">${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td>` +
+      `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b></td>` +
+      `<td class="lbl">${r.best}</td><td class="lbl">${r.worst}</td>` +
+      `<td class="range"><div class="bar"><div class="track"></div>` +
+      `<div class="span" style="left:${pct(r.best)}%;width:calc(${pct(r.worst) - pct(r.best)}% + 8px);margin-left:-4px"></div>` +
+      `<div class="now" style="left:calc(${pct(r.pos)}% - 1px)"></div></div></td>`;
+    body.appendChild(tr);
+  }
+}
+
+function renderStatus() {
+  if (!data) return;
+  const checking = apiState.running;
+  let line = `<b>Checked with FPL ${ago(data.fetched_at)}</b> · ${data.played} played, ${data.remaining} to go`;
+  if (checking) line = `<span class="spin"></span>Checking FPL now… · last checked ${ago(data.fetched_at)}`;
+  $("checked").innerHTML = line;
+
+  const L = data.latest || {results: []};
+  if (L.results.length) {
+    const shown = L.results.slice(-4);
+    let res = shown.map(m => `${esc(m.home)} ${m.hg}–${m.ag} ${esc(m.away)}`).join(", ");
+    if (L.results.length > shown.length) res += ` and ${L.results.length - shown.length} more`;
+    const when = L.added_at ? ` · added ${clock(L.added_at)} (${ago(L.added_at)})` : "";
+    $("latest").innerHTML = `Newest result${L.results.length > 1 ? "s" : ""}: <b>${res}</b>${when}`;
+  }
+
+  let w = "";
+  if (apiOk === false) {
+    w = `<span class="warn">Live checking isn't available right now – showing the last scheduled update.</span>`;
+  } else if (apiState.last_error) {
+    w = `<span class="warn">Last check failed: ${esc(apiState.last_error.split("\n").pop())}</span> · <a id="again">try again</a>`;
+  } else if (Date.now() < watchUntil) {
+    const left = Math.ceil((watchUntil - Date.now()) / 60000);
+    w = `Watching for new results for another ${left} min · <a id="stop">stop</a>`;
+  } else if (apiOk) {
+    w = `<a id="again">Watch for new results</a>`;
+  }
+  $("watch").innerHTML = w;
+  const a = $("again"), s = $("stop");
+  if (a) a.onclick = startWatching;
+  if (s) s.onclick = () => { watchUntil = 0; clearInterval(askTimer); renderStatus(); };
+}
+
+async function loadResults() {
+  try {
+    const r = await fetch("results.json", {cache: "no-store"});
+    const d = await r.json();
+    if (!data || d.fetched_at !== data.fetched_at) {
+      const prev = data;
+      data = d;
+      renderTable(prev);
     }
-  })
-  .catch(e => { document.getElementById("meta").textContent = "Couldn't load results.json: " + e; });
+  } catch (e) {
+    if (!data) $("checked").textContent = "Couldn't load results.json: " + e;
+  }
+  renderStatus();
+}
+
+async function api(path, method) {
+  try {
+    const r = await fetch("api/" + path, {method, cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    apiState = await r.json();
+    apiOk = true;
+  } catch (e) {
+    apiOk = false;
+  }
+  renderStatus();
+}
+
+function ask() {
+  if (Date.now() >= watchUntil) { clearInterval(askTimer); renderStatus(); return; }
+  api("refresh", "POST");
+}
+
+function startWatching() {
+  watchUntil = Date.now() + WATCH_MS;
+  clearInterval(askTimer);
+  ask();
+  askTimer = setInterval(ask, ASK_EVERY_MS);
+}
+
+loadResults();
+startWatching();
+setInterval(() => { loadResults(); if (apiOk && (apiState.running || Date.now() < watchUntil)) api("status", "GET"); }, POLL_MS);
+setInterval(renderStatus, 1000);
 </script>
 </body>
 </html>

@@ -112,7 +112,29 @@ def solve(data):
         r["worst"] = extreme_finish(t, data["remaining"], r["id"], best=False)
     return {"fetched_at": data.get("fetched_at"),
             "played": len(data["played"]), "remaining": len(data["remaining"]),
+            "latest": latest_results(data, t),
             "table": rows}
+
+
+def latest_results(data, t):
+    """The most recently added result(s): everything first seen in the same fetch.
+
+    Falls back to the latest kickoff when no result has an added_at yet (first run)."""
+    played = data["played"]
+    if not played:
+        return {"added_at": None, "results": []}
+    stamped = [m for m in played if m.get("added_at")]
+    if stamped:
+        when = max(m["added_at"] for m in stamped)
+        group = [m for m in stamped if m["added_at"] == when]
+    else:
+        when = None
+        last_ko = max((m.get("kickoff") or "") for m in played)
+        group = [m for m in played if (m.get("kickoff") or "") == last_ko]
+    group.sort(key=lambda m: m.get("kickoff") or "")
+    return {"added_at": when,
+            "results": [{"home": t[m["home"]]["name"], "away": t[m["away"]]["name"],
+                         "hg": m["hg"], "ag": m["ag"]} for m in group]}
 
 
 def main(src="fixtures.json", out="results.json"):

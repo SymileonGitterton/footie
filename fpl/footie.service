@@ -1,0 +1,14 @@
+[Unit]
+Description=footie refresh service (lets the footie page ask for a fresh FPL check)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=peter
+WorkingDirectory=/home/peter/footie/fpl
+ExecStart=/home/peter/footie/fpl/venv/bin/python server.py /var/www/peterarnold.design/html/footie 8765
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
