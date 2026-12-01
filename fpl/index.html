@@ -25,6 +25,7 @@
   td.club, th.club { text-align: left; }
   td.range { width: 34%; padding-left: 14px; }
   td.form { padding-left: 32px; text-align: left; }
+  .ded { color: var(--warn); font-size: .75em; font-weight: 600; margin-left: 3px; vertical-align: super; cursor: help; }
   .crest { display:inline-block; width:30px; height:30px; margin-right:12px; vertical-align:middle; }
   .crest img { width:30px; height:30px; object-fit:contain; display:block; }
   .f { display:inline-block; width:18px; height:18px; border-radius:50%; margin:0 1.5px;
@@ -61,7 +62,7 @@
   <tbody id="rows"></tbody>
 </table>
 <p class="note">Bar = every position the club can still mathematically reach; black mark = where it is now.
-Goal difference only decides a tie on points, and a tie involving a club with games left is assumed winnable
+Points include any deductions (marked in red; hover for details). Goal difference only decides a tie on points, and a tie involving a club with games left is assumed winnable
 either way, since future scorelines are unlimited. A result counts as soon as FPL records the final whistle.</p>
 <script>
 const WATCH_MS = 5 * 60 * 1000;   // keep asking FPL for this long after the page opens
@@ -118,7 +119,7 @@ function renderTable(prev) {
     const gd = r.gd > 0 ? "+" + r.gd : r.gd;
     tr.innerHTML =
       `<td>${r.pos}</td><td class="club">${crest(r.code)}${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td>` +
-      `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b></td><td class="form">${formHtml(r.form)}</td>` +
+      `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b>${r.deducted ? `<span class="ded" title="${esc(r.deducted + " points deducted" + (r.deduction_note ? ": " + r.deduction_note : ""))}">−${r.deducted}</span>` : ""}</td><td class="form">${formHtml(r.form)}</td>` +
       `<td class="lbl">${r.best}</td><td class="lbl">${r.worst}</td>` +
       `<td class="range"><div class="bar"><div class="track"></div>` +
       `<div class="span" style="left:${pct(r.best)}%;width:calc(${pct(r.worst) - pct(r.best)}% + 8px);margin-left:-4px"></div>` +

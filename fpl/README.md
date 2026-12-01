@@ -52,6 +52,27 @@ cp fpl/index.html /var/www/peterarnold.design/html/footie/
 sudo systemctl restart footie
 ```
 
+## Points deductions
+FPL only knows match results, so deductions are kept in `adjustments.json` next to `solve.py` on the droplet. It isn't in git, so it's never overwritten by a pull.
+```sh
+cd ~/footie/fpl
+cp adjustments.example.json adjustments.json   # first time only
+nano adjustments.json
+./update.sh /var/www/peterarnold.design/html/footie
+```
+```json
+{
+  "deductions": [
+    {"team": "Man City", "points": 10, "note": "Premier League ruling, 3 Mar 2027"}
+  ]
+}
+```
+- `team`: the club's name as the page shows it, or its three-letter FPL code (MCI). Case doesn't matter.
+- `points`: the deduction as a positive number. Several entries for one club add up.
+- `note`: optional; shown when you hover over the red marker beside the points.
+
+If a club name doesn't match, the update stops with a list of valid names and the page keeps its last results. `curl -s localhost:8765/status` shows the error. With no deductions, delete the file or leave the list empty.
+
 ## Checking on it
 - `systemctl status footie`: is the refresh service running?
 - `curl -s localhost:8765/status`: when it last ran an update, and the last error if any.

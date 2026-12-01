@@ -53,6 +53,8 @@ def test_against_brute_force(trials=150):
         data = make_league(n, rng.uniform(0.4, 1.0), rng)
         if len(data["remaining"]) > 9:
             continue
+        if rng.random() < 0.5:   # half the leagues get a points deduction
+            data["deductions"] = {rng.randint(1, n): {"points": rng.choice([1, 3, 6, 10]), "note": ""}}
         t = solve.table(data)
         for x in t:
             for best in (True, False):
@@ -74,6 +76,29 @@ def test_full_season_timing():
         print(f"20 clubs, {len(data['remaining'])} fixtures left: {time.time() - t0:.1f}s")
 
 
+def test_load_deductions():
+    import json, os, tempfile
+    teams = [{"id": 1, "name": "Man City", "short": "MCI"}, {"id": 2, "name": "Everton", "short": "EVE"}]
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "adj.json")
+        json.dump({"deductions": [{"team": "man city", "points": 10, "note": "FFP"},
+                                  {"team": "MCI", "points": 2, "note": "appeal"}]}, open(p, "w"))
+        got = solve.load_deductions(p, teams)
+        assert got == {1: {"points": 12, "note": "FFP; appeal"}}, got
+        json.dump({"deductions": [{"team": "Man Citty", "points": 10}]}, open(p, "w"))
+        try:
+            solve.load_deductions(p, teams); raise AssertionError("typo not caught")
+        except SystemExit as e:
+            assert "Man Citty" in str(e)
+        assert solve.load_deductions(os.path.join(d, "missing.json"), teams) == {}
+    data = make_league(4, 1.0, random.Random(2))
+    data["deductions"] = {3: {"points": 6, "note": ""}}
+    before = solve.table(dict(data, deductions={}))[3]["pts"]
+    assert solve.table(data)[3]["pts"] == before - 6
+    print("deductions: file parsing and table checks passed")
+
+
 if __name__ == "__main__":
+    test_load_deductions()
     test_against_brute_force()
     test_full_season_timing()

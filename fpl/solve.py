@@ -2,6 +2,8 @@
 """Work out every club's best and worst possible final position.
 
 Reads fixtures.json (from fetch.py) and writes results.json.
+Points deductions are read from adjustments.json, if it exists (see
+adjustments.example.json).
 
 Rules
 - 3 points for a win, 1 for a draw.
@@ -40,6 +42,10 @@ def table(data):
             a["w"] += 1; h["l"] += 1; a["pts"] += WIN
         else:
             h["d"] += 1; a["d"] += 1; h["pts"] += DRAW; a["pts"] += DRAW
+    for tid, adj in data.get("deductions", {}).items():
+        t[tid]["pts"] -= adj["points"]
+        t[tid]["deducted"] = adj["points"]
+        t[tid]["deduction_note"] = adj.get("note", "")
     for m in data["remaining"]:
         t[m["home"]]["left"] += 1
         t[m["away"]]["left"] += 1
@@ -59,6 +65,39 @@ def table(data):
         r["gd"] = r["gf"] - r["ga"]
         r["max_pts"] = r["pts"] + WIN * r["left"]
     return t
+
+
+def load_deductions(path, teams):
+    """Read adjustments.json -> {team id: {"points": n, "note": str}}.
+
+    Teams are matched by full name or short name, ignoring case. Several entries
+    for the same club add up. An unknown club name stops the update, so a typo
+    can't silently do nothing."""
+    import os
+    if not os.path.exists(path):
+        return {}
+    with open(path) as fh:
+        raw = json.load(fh)
+    lookup = {}
+    for tm in teams:
+        lookup[tm["name"].lower()] = tm["id"]
+        lookup[tm["short"].lower()] = tm["id"]
+    out = {}
+    for d in raw.get("deductions", []):
+        key = str(d["team"]).strip().lower()
+        if key not in lookup:
+            names = ", ".join(sorted(tm["name"] for tm in teams))
+            raise SystemExit(f"{path}: no club called {d['team']!r}. Clubs: {names}")
+        pts = int(d["points"])
+        if pts < 0:
+            raise SystemExit(f"{path}: points for {d['team']!r} should be the deduction as a positive number")
+        tid = lookup[key]
+        cur = out.setdefault(tid, {"points": 0, "note": ""})
+        cur["points"] += pts
+        note = str(d.get("note", "")).strip()
+        if note:
+            cur["note"] = f"{cur['note']}; {note}" if cur["note"] else note
+    return out
 
 
 def settled_order(a, b):
@@ -149,9 +188,10 @@ def latest_results(data, t):
                          "hg": m["hg"], "ag": m["ag"]} for m in group]}
 
 
-def main(src="fixtures.json", out="results.json"):
+def main(src="fixtures.json", out="results.json", adjustments="adjustments.json"):
     with open(src) as fh:
         data = json.load(fh)
+    data["deductions"] = load_deductions(adjustments, data["teams"])
     res = solve(data)
     tmp = out + ".tmp"
     with open(tmp, "w") as fh:
