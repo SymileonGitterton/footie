@@ -53,25 +53,23 @@ sudo systemctl restart footie
 ```
 
 ## Points deductions
-FPL only knows match results, so deductions are kept in `adjustments.json` next to `solve.py` on the droplet. It isn't in git, so it's never overwritten by a pull.
+FPL only knows match results, so deductions are kept in `adjustments.json` next to `solve.py` on the droplet. It isn't in git, so a pull never overwrites it.
+
+To add, change or remove a deduction, run:
 ```sh
-cd ~/footie/fpl
-cp adjustments.example.json adjustments.json   # first time only
-nano adjustments.json
-./update.sh /var/www/peterarnold.design/html/footie
+~/footie/fpl/deduct.sh
 ```
+It opens the file in vi, starting from a template the first time. When you save and quit, it checks the file and lists the deductions. If something's wrong (unknown club, missing comma), it says what and offers to reopen vi. When the file is valid, it rebuilds and publishes the table.
+
+Each deduction looks like this:
 ```json
-{
-  "deductions": [
-    {"team": "Man City", "points": 10, "note": "Premier League ruling, 3 Mar 2027"}
-  ]
-}
+{"team": "Man City", "points": 10, "note": "Premier League ruling, 3 Mar 2027"}
 ```
 - `team`: the club's name as the page shows it, or its three-letter FPL code (MCI). Case doesn't matter.
 - `points`: the deduction as a positive number. Several entries for one club add up.
 - `note`: optional; shown when you hover over the red marker beside the points.
 
-If a club name doesn't match, the update stops with a list of valid names and the page keeps its last results. `curl -s localhost:8765/status` shows the error. With no deductions, delete the file or leave the list empty.
+To remove all deductions, leave the list empty: `"deductions": []`.
 
 ## Checking on it
 - `systemctl status footie`: is the refresh service running?

@@ -86,7 +86,7 @@ def load_deductions(path, teams):
     for d in raw.get("deductions", []):
         key = str(d["team"]).strip().lower()
         if key not in lookup:
-            names = ", ".join(sorted(tm["name"] for tm in teams))
+            names = ", ".join(sorted(f"{tm['name']} ({tm['short']})" for tm in teams))
             raise SystemExit(f"{path}: no club called {d['team']!r}. Clubs: {names}")
         pts = int(d["points"])
         if pts < 0:
