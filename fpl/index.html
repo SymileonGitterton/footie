@@ -25,6 +25,8 @@
   td.club, th.club { text-align: left; }
   td.range { width: 34%; padding-left: 14px; }
   td.form { padding-left: 12px; text-align: left; }
+  .crest { display:inline-block; width:22px; height:22px; margin-right:10px; vertical-align:middle; }
+  .crest img { width:22px; height:22px; object-fit:contain; display:block; }
   .f { display:inline-block; width:18px; height:18px; border-radius:50%; margin:0 1.5px;
        vertical-align:middle; position:relative; box-sizing:border-box; }
   .f svg { position:absolute; inset:0; width:100%; height:100%; }
@@ -87,6 +89,9 @@ function formHtml(form) {
   });
   return out;
 }
+// club crests come straight from the Premier League's own image server, keyed by FPL's team code
+const crest = code => code == null ? '<span class="crest"></span>' :
+  `<span class="crest"><img src="https://resources.premierleague.com/premierleague/badges/50/t${code}.png" alt="" loading="lazy" onerror="this.remove()"></span>`;
 const clock = iso => new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
@@ -112,7 +117,7 @@ function renderTable(prev) {
     tr.className = cls.join(" ");
     const gd = r.gd > 0 ? "+" + r.gd : r.gd;
     tr.innerHTML =
-      `<td>${r.pos}</td><td class="club">${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td>` +
+      `<td>${r.pos}</td><td class="club">${crest(r.code)}${esc(r.name)}</td><td>${r.p}</td><td>${r.w}</td>` +
       `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b></td><td class="form">${formHtml(r.form)}</td>` +
       `<td class="lbl">${r.best}</td><td class="lbl">${r.worst}</td>` +
       `<td class="range"><div class="bar"><div class="track"></div>` +

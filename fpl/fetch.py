@@ -4,7 +4,7 @@
 fixtures.json is a plain, source-independent format:
 {
   "fetched_at": "...",                  # when FPL was last asked
-  "teams":     [{"id": 1, "name": "Arsenal", "short": "ARS"}, ...],
+  "teams":     [{"id": 1, "name": "Arsenal", "short": "ARS", "code": 3}, ...],   # code = PL badge id
   "played":    [{"id": 12, "home": 1, "away": 2, "hg": 2, "ag": 1,
                  "kickoff": "...", "added_at": "..."}, ...],
   "remaining": [{"id": 13, "home": 3, "away": 4, "gw": 14}, ...]
@@ -42,7 +42,7 @@ def normalise(bootstrap, fixtures, previous=None, now=None):
     if previous:
         seen = {p["id"]: p.get("added_at") for p in previous.get("played", []) if "id" in p}
     first_run = previous is None
-    teams = [{"id": t["id"], "name": t["name"], "short": t["short_name"]}
+    teams = [{"id": t["id"], "name": t["name"], "short": t["short_name"], "code": t.get("code")}
              for t in bootstrap["teams"]]
     played, remaining = [], []
     for f in fixtures:

@@ -26,7 +26,7 @@ WIN, DRAW = 3, 1
 
 
 def table(data):
-    t = {tm["id"]: {"id": tm["id"], "name": tm["name"], "short": tm["short"],
+    t = {tm["id"]: {"id": tm["id"], "name": tm["name"], "short": tm["short"], "code": tm.get("code"),
                     "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0, "left": 0}
          for tm in data["teams"]}
     for m in data["played"]:
