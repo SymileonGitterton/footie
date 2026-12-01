@@ -43,7 +43,19 @@ def table(data):
     for m in data["remaining"]:
         t[m["home"]]["left"] += 1
         t[m["away"]]["left"] += 1
+    # last five results per club, oldest first (most recent last)
+    order = sorted(data["played"], key=lambda m: (m.get("kickoff") or "", m.get("id") or 0))
     for r in t.values():
+        r["form"] = []
+    for m in order:
+        hg, ag = m["hg"], m["ag"]
+        for me, opp, gf, ga, venue in ((m["home"], m["away"], hg, ag, "H"),
+                                       (m["away"], m["home"], ag, hg, "A")):
+            res = "W" if gf > ga else "L" if gf < ga else "D"
+            t[me]["form"].append({"r": res, "gf": gf, "ga": ga, "opp": t[opp]["name"],
+                                  "venue": venue, "kickoff": m.get("kickoff")})
+    for r in t.values():
+        r["form"] = r["form"][-5:]
         r["gd"] = r["gf"] - r["ga"]
         r["max_pts"] = r["pts"] + WIN * r["left"]
     return t
