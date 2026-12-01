@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>footie – what's still possible</title>
+<style>
+  :root { --ink:#1d1d2b; --muted:#6b6b80; --line:#e3e3ec; --range:#3d5afe; --cur:#1d1d2b;
+          --zone-top:#e8f5e9; --zone-rel:#fbe9e7; }
+  body { font: 15px/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color:var(--ink);
+         max-width: 980px; margin: 2em auto; padding: 0 1em; }
+  h1 { font-size: 1.4em; margin: 0 0 .2em; }
+  .meta { color: var(--muted); margin-bottom: 1.2em; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-weight: 600; color: var(--muted); font-size: .85em; }
+  td.club, th.club { text-align: left; }
+  td.range { width: 45%; padding-left: 14px; }
+  tr.top td { background: var(--zone-top); }
+  tr.rel td { background: var(--zone-rel); }
+  .bar { position: relative; height: 14px; }
+  .track { position: absolute; inset: 6px 0; background: var(--line); border-radius: 2px; }
+  .span { position: absolute; top: 3px; height: 8px; background: var(--range); opacity: .35; border-radius: 4px; }
+  .now { position: absolute; top: 0; width: 3px; height: 14px; background: var(--cur); border-radius: 1px; }
+  .lbl { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85em; }
+  .note { color: var(--muted); font-size: .85em; margin-top: 1em; }
+</style>
+</head>
+<body>
+<h1>Premier League – best and worst possible finish</h1>
+<div class="meta" id="meta">Loading…</div>
+<table>
+  <thead><tr>
+    <th>#</th><th class="club">Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th>
+    <th>Best</th><th>Worst</th><th class="club">Range (1 → 20)</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p class="note">Bar = every position the club can still mathematically reach; black mark = where it is now.
+Goal difference only decides a tie on points, and a tie involving a club with games left is assumed winnable
+either way, since future scorelines are unlimited.</p>
+<script>
+fetch("results.json", {cache: "no-store"})
+  .then(r => r.json())
+  .then(d => {
+    const n = d.table.length;
+    const when = d.fetched_at ? new Date(d.fetched_at).toLocaleString() : "unknown";
+    document.getElementById("meta").textContent =
+      `${d.played} matches played, ${d.remaining} to go · data fetched ${when}`;
+    const pct = p => ((p - 1) / (n - 1)) * 100;
+    const body = document.getElementById("rows");
+    for (const r of d.table) {
+      const tr = document.createElement("tr");
+      if (r.pos <= 4) tr.className = "top";
+      if (r.pos > n - 3) tr.className = "rel";
+      const gd = r.gd > 0 ? "+" + r.gd : r.gd;
+      tr.innerHTML =
+        `<td>${r.pos}</td><td class="club">${r.name}</td><td>${r.p}</td><td>${r.w}</td>` +
+        `<td>${r.d}</td><td>${r.l}</td><td>${gd}</td><td><b>${r.pts}</b></td>` +
+        `<td class="lbl">${r.best}</td><td class="lbl">${r.worst}</td>` +
+        `<td class="range"><div class="bar"><div class="track"></div>` +
+        `<div class="span" style="left:${pct(r.best)}%;width:calc(${pct(r.worst) - pct(r.best)}% + 8px);margin-left:-4px"></div>` +
+        `<div class="now" style="left:calc(${pct(r.pos)}% - 1px)"></div></div></td>`;
+      body.appendChild(tr);
+    }
+  })
+  .catch(e => { document.getElementById("meta").textContent = "Couldn't load results.json: " + e; });
+</script>
+</body>
+</html>
