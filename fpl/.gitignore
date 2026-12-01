@@ -1,0 +1,7 @@
+# created on the server, not part of the code
+venv/
+__pycache__/
+fixtures.json
+results.json
+*.tmp
+update.log
